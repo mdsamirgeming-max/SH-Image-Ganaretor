@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SH IMAGE GANARETOR | AI Art Tool</title>
+    
+    <!-- Google Fonts: Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <!-- Tailwind Configuration -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    },
+                    colors: {
+                        dark: {
+                            900: '#020617',
+                            800: '#0f172a',
+                        },
+                        accent: {
+                            indigo: '#6366f1',
+                            fuchsia: '#d946ef',
+                        }
+                    },
+                    animation: {
+                        'float': 'float 6s ease-in-out infinite',
+                        'spin-slow': 'spin 3s linear infinite',
+                        'scroll': 'scroll 30s linear infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-20px)' },
+                        },
+                        scroll: {
+                            '0%': { transform: 'translateX(0)' },
+                            '100%': { transform: 'translateX(-50%)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Custom CSS -->
+    <style>
+        body {
+            background-color: #020617;
+            color: #ffffff;
+            overflow-x: hidden;
+        }
+
+        /* Glassmorphism Classes */
+        .glass {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .glass-card {
+            background: linear-gradient(145deg, rgba(30, 41, 59, 0.4), rgba(15, 23, 42, 0.4));
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: all 0.3s ease;
+        }
+
+        /* Text Gradient */
+        .text-gradient {
+            background: linear-gradient(to right, #6366f1, #d946ef);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #020617; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+
+        /* Glow Blobs */
+        .glow-blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.4;
+            z-index: -1;
+        }
+
+        /* Loader */
+        .loader {
+            width: 48px;
+            height: 48px;
+            border: 3px solid #FFF;
+            border-radius: 50%;
+            display: inline-block;
+            position: relative;
+            box-sizing: border-box;
+            animation: rotation 1s linear infinite;
+        }
+        .loader::after {
+            content: '';  
+            box-sizing: border-box;
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 3px solid transparent;
+            border-bottom-color: #d946ef;
+        }
+        @keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Helpers */
+        .hidden-section { display: none !important; opacity: 0; pointer-events: none; }
+        .visible-section { display: block !important; opacity: 1; animation: fadeIn 0.5s forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Marquee */
+        .marquee-container {
+            mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+            -webkit-mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+            overflow: hidden;
+            display: flex;
+            user-select: none;
+        }
+        @media (max-width: 768px) {
+            .marquee-container { overflow-x: auto; mask-image: none; }
+            .animate-scroll { animation: none; }
+        }
+        .marquee-content { display: flex; gap: 1rem; width: max-content; }
+
+        /* Mobile Sidebar Transition */
+        .sidebar-mobile {
+            transition: transform 0.3s ease-in-out;
+        }
+        .sidebar-closed { transform: translateX(-100%); }
+        .sidebar-open { transform: translateX(0); }
+    </style>
+</head>
+<body class="antialiased selection:bg-indigo-500 selection:text-white">
+
+    <div class="glow-blob bg-indigo-600 w-96 h-96 top-0 left-0"></div>
+    <div class="glow-blob bg-fuchsia-600 w-96 h-96 bottom-0 right-0"></div>
+
+    <!-- Auth Modal -->
+    <div id="auth-modal" class="hidden fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass p-8 rounded-2xl w-full max-w-md relative animate-float shadow-2xl shadow-indigo-500/20">
+            <button onclick="closeAuthModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white"><i class="ph-bold ph-x text-xl"></i></button>
+            <div class="text-center mb-6">
+                <i class="ph-duotone ph-user-circle text-5xl text-indigo-400 mb-2"></i>
+                <h2 id="auth-title" class="text-2xl font-bold">Welcome Back</h2>
+                <p class="text-slate-400 text-sm">Join the community to start creating.</p>
+            </div>
+            <form id="auth-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Email</label>
+                    <input type="email" id="auth-email" class="w-full bg-slate-900/50 border border-slate-700 rounded-lg p-3 text-sm focus:border-indigo-500 outline-none text-white" placeholder="you@example.com" required>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Password</label>
+                    <input type="password" id="auth-password" class="w-full bg-slate-900/50 border border-slate-700 rounded-lg p-3 text-sm focus:border-indigo-500 outline-none text-white" placeholder="••••••••" required>
+                </div>
+                <div id="auth-error" class="text-red-400 text-xs text-center hidden"></div>
+                <button type="submit" id="auth-submit-btn" class="w-full bg-gradient-to-r from-indigo-600 to-fuchsia-600 py-3 rounded-lg font-bold text-white hover:opacity-90 transition">Log In</button>
+            </form>
+            <div class="mt-6 text-center text-sm text-slate-400">
+                <span id="auth-switch-text">Don't have an account?</span>
+                <button id="auth-switch-btn" class="text-indigo-400 font-bold hover:underline ml-1">Sign Up</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NOTICE MODAL (New Feature) -->
+    <div id="notice-modal" class="hidden fixed inset-0 z-[70] bg-black/90 backdrop-blur-md flex items-center justify-center p-6">
+        <div class="glass p-8 rounded-2xl w-full max-w-md relative shadow-2xl border border-red-500/30 text-center animate-float">
+            <div class="w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="ph-fill ph-warning text-3xl text-red-400"></i>
+            </div>
+            <h2 class="text-2xl font-bold mb-4 text-white">Important Notice</h2>
+            <p class="text-slate-300 mb-6 leading-relaxed">
+                If you face any issues while using this tool, please try again the next day and do not attempt further today.
+            </p>
+            <button onclick="closeNoticeAndStart()" class="w-full bg-slate-800 border border-slate-600 hover:bg-slate-700 text-white font-bold py-3 rounded-xl transition">
+                I Understand, Continue
+            </button>
+            <div class="mt-6 pt-4 border-t border-white/10">
+                <p class="text-xs text-slate-500 tracking-wider">This website ganaretor MD.SAMI</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================== -->
+    <!-- PART 1: LANDING PAGE -->
+    <!-- ============================================== -->
+    <div id="landing-page" class="visible-section relative">
+        <nav class="fixed top-0 w-full z-50 glass border-b-0 border-white/10">
+            <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <i class="ph-fill ph-brain text-3xl text-indigo-400"></i>
+                    <span class="text-xl font-bold tracking-tight">SH IMAGE GANARETOR</span>
+                </div>
+                <div class="hidden md:flex gap-8 text-sm font-medium text-slate-300">
+                    <a href="#features" class="hover:text-white transition">Features</a>
+                    <a href="#gallery" class="hover:text-white transition">Gallery</a>
+                    <a href="#blog" class="hover:text-white transition">Blog</a>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div id="user-display" class="hidden text-sm text-indigo-300 font-medium"></div>
+                    <button onclick="checkAuthAndStart()" class="bg-gradient-to-r from-indigo-600 to-fuchsia-600 px-6 py-2.5 rounded-full font-semibold text-white shadow-lg shadow-indigo-500/30 hover:shadow-indigo-500/50 hover:scale-105 transition transform">
+                        Start Creating
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <header class="pt-40 pb-20 px-6 text-center relative overflow-hidden">
+            <i class="ph ph-magic-wand text-5xl text-indigo-500/30 absolute top-32 left-[10%] animate-float"></i>
+            <i class="ph ph-image text-6xl text-fuchsia-500/30 absolute bottom-20 right-[10%] animate-float" style="animation-delay: 2s;"></i>
+
+            <h1 class="text-5xl md:text-7xl font-extrabold mb-6 leading-tight">
+                Turn Words into <br> 
+                <span class="text-gradient">Visual Masterpieces</span>
+            </h1>
+            <p class="text-lg text-slate-400 max-w-2xl mx-auto mb-10">
+                Unleash the power of AI with SH IMAGE GANARETOR. Login to create stunning, realistic, and artistic images in seconds.
+            </p>
+            
+            <div class="flex justify-center mb-16">
+                <button onclick="checkAuthAndStart()" class="group relative px-8 py-4 bg-slate-800 rounded-full text-white font-bold overflow-hidden border border-white/10">
+                    <div class="absolute inset-0 w-full h-full bg-gradient-to-r from-indigo-600 to-fuchsia-600 opacity-20 group-hover:opacity-40 transition"></div>
+                    <span class="relative flex items-center gap-2">
+                        Launch Generator <i class="ph-bold ph-arrow-right group-hover:translate-x-1 transition"></i>
+                    </span>
+                </button>
+            </div>
+
+            <div class="marquee-container w-full">
+                <div class="marquee-content animate-scroll">
+                    <img src="https://image.pollinations.ai/prompt/cyberpunk%20city%20neon%20lights?width=300&height=200&nologo=true" class="rounded-xl h-40 w-60 object-cover shadow-lg border border-white/10">
+                    <img src="https://image.pollinations.ai/prompt/cute%20cat%20astronaut?width=300&height=200&nologo=true" class="rounded-xl h-40 w-60 object-cover shadow-lg border border-white/10">
+                    <img src="https://image.pollinations.ai/prompt/abstract%20oil%20painting?width=300&height=200&nologo=true" class="rounded-xl h-40 w-60 object-cover shadow-lg border border-white/10">
+                    <img src="https://image.pollinations.ai/prompt/futuristic%20car?width=300&height=200&nologo=true" class="rounded-xl h-40 w-60 object-cover shadow-lg border border-white/10">
+                    <img src="https://image.pollinations.ai/prompt/fantasy%20landscape?width=300&height=200&nologo=true" class="rounded-xl h-40 w-60 object-cover shadow-lg border border-white/10">
+                    <img src="https://image.pollinations.ai/prompt/anime%20girl%20portrait?width=300&height=200&nologo=true" class="rounded-xl h-40 w-60 object-cover shadow-lg border border-white/10">
+                    <img src="https://image.pollinations.ai/prompt/cyberpunk%20city%20neon%20lights?width=300&height=200&nologo=true" class="rounded-xl h-40 w-60 object-cover shadow-lg border border-white/10">
+                    <img src="https://image.pollinations.ai/prompt/cute%20cat%20astronaut?width=300&height=200&nologo=true" class="rounded-xl h-40 w-60 object-cover shadow-lg border border-white/10">
+                    <img src="https://image.pollinations.ai/prompt/abstract%20oil%20painting?width=300&height=200&nologo=true" class="rounded-xl h-40 w-60 object-cover shadow-lg border border-white/10">
+                </div>
+            </div>
+        </header>
+
+        <section id="features" class="py-20 max-w-7xl mx-auto px-6">
+            <div class="grid md:grid-cols-3 gap-8">
+                <div class="glass-card p-8 rounded-2xl">
+                    <div class="w-12 h-12 bg-indigo-500/20 rounded-lg flex items-center justify-center mb-4 text-indigo-400"><i class="ph-fill ph-lightning text-2xl"></i></div>
+                    <h3 class="text-xl font-bold mb-2">Lightning Fast</h3>
+                    <p class="text-slate-400">Generate high-resolution images in seconds using optimized Flux & Turbo models.</p>
+                </div>
+                <div class="glass-card p-8 rounded-2xl">
+                    <div class="w-12 h-12 bg-fuchsia-500/20 rounded-lg flex items-center justify-center mb-4 text-fuchsia-400"><i class="ph-fill ph-paint-brush-broad text-2xl"></i></div>
+                    <h3 class="text-xl font-bold mb-2">Infinite Styles</h3>
+                    <p class="text-slate-400">From Photorealistic to Anime, 3D Render to Oil Painting. Your imagination is the limit.</p>
+                </div>
+                <div class="glass-card p-8 rounded-2xl">
+                    <div class="w-12 h-12 bg-emerald-500/20 rounded-lg flex items-center justify-center mb-4 text-emerald-400"><i class="ph-fill ph-currency-circle-dollar text-2xl"></i></div>
+                    <h3 class="text-xl font-bold mb-2">100% Free</h3>
+                    <p class="text-slate-400">Powered by open-source technology. No credits, no subscriptions, just art.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="gallery" class="py-20 px-6 bg-dark-900/50">
+            <div class="max-w-7xl mx-auto">
+                <h2 class="text-3xl font-bold mb-10 text-center">Community Creations</h2>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div class="group relative rounded-xl overflow-hidden aspect-square"><img src="https://image.pollinations.ai/prompt/portrait%20of%20a%20warrior%20queen%20gold%20armor?nologo=true" class="w-full h-full object-cover group-hover:scale-110 transition duration-500"></div>
+                    <div class="group relative rounded-xl overflow-hidden aspect-[3/4] row-span-2"><img src="https://image.pollinations.ai/prompt/cyberpunk%20street%20raining%20neon?nologo=true" class="w-full h-full object-cover group-hover:scale-110 transition duration-500"></div>
+                     <div class="group relative rounded-xl overflow-hidden aspect-square"><img src="https://image.pollinations.ai/prompt/cute%20isometric%203d%20room?nologo=true" class="w-full h-full object-cover group-hover:scale-110 transition duration-500"></div>
+                    <div class="group relative rounded-xl overflow-hidden aspect-square"><img src="https://image.pollinations.ai/prompt/mystical%20forest%20glowing%20mushrooms?nologo=true" class="w-full h-full object-cover group-hover:scale-110 transition duration-500"></div>
+                </div>
+            </div>
+        </section>
+
+        <footer class="bg-[#01040f] pt-20 pb-10 border-t border-white/5">
+            <div class="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-12 mb-16">
+                <div class="col-span-1 md:col-span-2">
+                    <div class="flex items-center gap-2 mb-4">
+                         <i class="ph-fill ph-brain text-3xl text-indigo-500"></i>
+                        <h2 class="text-2xl font-bold">SH IMAGE GANARETOR</h2>
+                    </div>
+                    <p class="text-slate-500 max-w-sm">The ultimate tool for creative minds. Generate, iterate, and inspire.</p>
+                </div>
+            </div>
+            <div class="text-center border-t border-white/5 pt-8 text-slate-600 text-sm">
+                <p>This website ganaretor MD.SAMIR</p>
+                <p class="mt-2">&copy; 2026 SH Inc. All rights reserved.</p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- ============================================== -->
+    <!-- PART 2: THE WEB APP (Updated for Mobile) -->
+    <!-- ============================================== -->
+    <div id="app-interface" class="hidden-section fixed inset-0 z-[100] bg-dark-900 flex flex-col md:flex-row overflow-hidden">
+        
+        <!-- Mobile Header (Visible only on Mobile) -->
+        <div class="md:hidden flex justify-between items-center p-4 bg-slate-900 border-b border-white/10 z-50">
+            <div class="flex items-center gap-2">
+                 <i class="ph-fill ph-brain text-2xl text-indigo-400"></i>
+                 <span class="font-bold">SH GEN</span>
+            </div>
+            <div class="flex gap-4">
+                <button onclick="toggleSidebar()" class="text-white"><i class="ph ph-list text-2xl"></i></button>
+            </div>
+        </div>
+
+        <!-- Sidebar (Drawer on Mobile, Fixed on Desktop) -->
+        <aside id="app-sidebar" class="sidebar-mobile sidebar-closed md:transform-none fixed md:relative inset-0 md:inset-auto w-full md:w-80 bg-slate-900/95 backdrop-blur-md border-r border-white/10 flex flex-col z-50 md:z-20 shadow-xl h-full pt-16 md:pt-0">
+            
+            <!-- Mobile Close Button -->
+            <button onclick="toggleSidebar()" class="md:hidden absolute top-4 right-4 text-slate-400 p-2"><i class="ph ph-x text-2xl"></i></button>
+
+            <div class="p-5 border-b border-white/10 flex justify-between items-center hidden md:flex">
+                <div class="flex items-center gap-2">
+                     <div class="w-8 h-8 rounded-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 flex items-center justify-center text-xs font-bold" id="user-avatar">U</div>
+                     <span class="font-bold tracking-wider text-sm">SETTINGS</span>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="handleLogout()" class="text-red-400 hover:text-red-300" title="Logout"><i class="ph ph-sign-out text-xl"></i></button>
+                    <button onclick="closeApp()" class="text-slate-400 hover:text-white"><i class="ph ph-x text-xl"></i></button>
+                </div>
+            </div>
+            
+            <!-- Mobile User Info -->
+            <div class="p-5 border-b border-white/10 flex justify-between items-center md:hidden">
+                <span class="text-sm font-bold text-slate-400">Menu</span>
+                <button onclick="handleLogout()" class="text-red-400 text-xs">Logout</button>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto p-5 space-y-6 pb-20">
+                <!-- Size & Ratio -->
+                <div>
+                    <label class="text-xs font-bold text-slate-400 uppercase mb-2 block">Size & Ratio</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="setRatio(1024, 1024, this)" class="ratio-btn active bg-indigo-600 text-white p-2 rounded text-xs border border-white/10 hover:bg-indigo-700 transition">Square<br>1:1</button>
+                        <button onclick="setRatio(1024, 768, this)" class="ratio-btn bg-slate-800 p-2 rounded text-xs border border-white/10 hover:bg-slate-700 transition">Landscape<br>4:3</button>
+                        <button onclick="setRatio(768, 1024, this)" class="ratio-btn bg-slate-800 p-2 rounded text-xs border border-white/10 hover:bg-slate-700 transition">Portrait<br>3:4</button>
+                        <button onclick="setRatio(1280, 720, this)" class="ratio-btn bg-slate-800 p-2 rounded text-xs border border-white/10 hover:bg-slate-700 transition">Wide<br>16:9</button>
+                        <button onclick="setRatio(720, 1280, this)" class="ratio-btn bg-slate-800 p-2 rounded text-xs border border-white/10 hover:bg-slate-700 transition">Mobile<br>9:16</button>
+                        <button onclick="setRatio(1500, 500, this)" class="ratio-btn bg-slate-800 p-2 rounded text-xs border border-white/10 hover:bg-slate-700 transition">Banner<br>3:1</button>
+                    </div>
+                </div>
+
+                <!-- Art Style -->
+                <div>
+                    <label class="text-xs font-bold text-slate-400 uppercase mb-2 block">Art Style</label>
+                    <select id="styleSelect" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm focus:border-indigo-500 outline-none text-slate-300 transition">
+                        <option value="">No Style (Raw)</option>
+                        <option value="cinematic">Cinematic Lighting</option>
+                        <option value="anime">Anime Style</option>
+                        <option value="photorealistic">Photorealistic</option>
+                        <option value="cyberpunk">Cyberpunk / Neon</option>
+                        <option value="3d-render">3D Render (Octane)</option>
+                        <option value="oil-painting">Oil Painting</option>
+                        <option value="pixel-art">Pixel Art</option>
+                    </select>
+                </div>
+
+                <!-- Advanced -->
+                <div>
+                    <label class="text-xs font-bold text-slate-400 uppercase mb-2 block">Advanced</label>
+                    <div class="space-y-3">
+                        <select id="modelSelect" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm focus:border-indigo-500 outline-none text-slate-300">
+                            <option value="flux">Flux (High Quality)</option>
+                            <option value="turbo">Turbo (Fast)</option>
+                        </select>
+                        <input type="number" id="seedInput" placeholder="Seed (Random)" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm focus:border-indigo-500 outline-none text-slate-300">
+                    </div>
+                </div>
+
+                <!-- History -->
+                <div>
+                    <label class="text-xs font-bold text-slate-400 uppercase mb-2 block">History</label>
+                    <div id="historyGrid" class="grid grid-cols-2 gap-2"></div>
+                    <button onclick="clearHistory()" class="mt-2 text-xs text-red-400 hover:text-red-300 underline w-full text-left">Clear History</button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Canvas -->
+        <main class="flex-1 relative flex items-center justify-center bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] bg-fixed overflow-hidden">
+            <!-- Loading -->
+            <div id="loader" class="hidden absolute flex flex-col items-center gap-4 z-10">
+                <span class="loader"></span>
+                <p class="text-indigo-300 animate-pulse text-sm tracking-widest">DREAMING...</p>
+            </div>
+
+            <!-- Image Area -->
+            <div class="relative group w-full md:max-w-[90%] max-h-[60vh] md:max-h-[70vh] flex items-center justify-center p-4">
+                <img id="resultImage" src="" alt="" class="hidden rounded-lg object-contain max-h-full max-w-full border border-white/10 shadow-2xl">
+                
+                <!-- Placeholder -->
+                <div id="placeholder" class="text-center p-6 md:p-10 glass rounded-2xl border-dashed border-2 border-slate-600 mx-4">
+                    <i class="ph-duotone ph-image text-5xl md:text-6xl text-slate-600 mb-4"></i>
+                    <p class="text-slate-500 text-sm md:text-base">Your imagination awaits.<br>Type a prompt below to start.</p>
+                </div>
+
+                <!-- Hover Actions -->
+                <div id="imageActions" class="hidden absolute top-6 right-6 gap-2">
+                    <button onclick="downloadImage()" class="bg-black/50 hover:bg-indigo-600 backdrop-blur text-white p-2 rounded-full transition"><i class="ph-bold ph-download-simple"></i></button>
+                    <button onclick="alert('Link copied!')" class="bg-black/50 hover:bg-fuchsia-600 backdrop-blur text-white p-2 rounded-full transition"><i class="ph-bold ph-share-network"></i></button>
+                </div>
+            </div>
+        </main>
+
+        <!-- Input Bar (Mobile Adjusted) -->
+        <div class="absolute bottom-0 left-0 md:left-80 right-0 p-4 bg-gradient-to-t from-black/90 to-transparent z-30">
+            <div class="glass w-full max-w-3xl mx-auto p-2 rounded-2xl flex gap-2 items-end shadow-2xl shadow-indigo-900/20 ring-1 ring-white/10">
+                <div class="flex-1 relative">
+                    <textarea id="promptInput" rows="1" class="w-full bg-transparent text-white p-3 pr-10 focus:outline-none resize-none max-h-24 placeholder-slate-500 text-sm" placeholder="Describe your image..." oninput="this.style.height = ''; this.style.height = this.scrollHeight + 'px'"></textarea>
+                    <button onclick="magicEnhance()" class="absolute right-2 bottom-3 text-fuchsia-400 hover:text-white transition" title="Magic Enhance">
+                        <i class="ph-fill ph-sparkle text-xl"></i>
+                    </button>
+                </div>
+                <button id="generateBtn" onclick="generateImage()" class="bg-gradient-to-r from-indigo-600 to-fuchsia-600 hover:from-indigo-500 hover:to-fuchsia-500 text-white font-bold px-4 py-3 rounded-xl transition shadow-lg shadow-indigo-500/20 flex items-center gap-2 transform hover:scale-105">
+                    <span class="hidden md:inline">Generate</span>
+                    <i class="ph-bold ph-paper-plane-right text-lg"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================== -->
+    <!-- JAVASCRIPT LOGIC + FIREBASE + API -->
+    <!-- ============================================== -->
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+
+        // -----------------------------------------------------
+        // TODO: PASTE YOUR FIREBASE CONFIG HERE
+        // -----------------------------------------------------
+        const firebaseConfig = {
+
+  apiKey: "AIzaSyBiGCNZAJ3nAKWNybZDWGOnJrjgcDjwvtE",
+
+  authDomain: "otp-sent-3d823.firebaseapp.com",
+
+  databaseURL: "https://otp-sent-3d823-default-rtdb.firebaseio.com",
+
+  projectId: "otp-sent-3d823",
+
+  storageBucket: "otp-sent-3d823.firebasestorage.app",
+
+  messagingSenderId: "560659883790",
+
+  appId: "1:560659883790:web:ec7a8608aba0a5f917d95f"
+
+};
+
+        // Initialize Firebase
+        let auth;
+        try {
+            const app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            console.log("Firebase Initialized");
+        } catch (e) {
+            console.error("Firebase Config Missing", e);
+        }
+
+        let currentUser = null;
+        let isLoginMode = true;
+
+        const authModal = document.getElementById('auth-modal');
+        const authTitle = document.getElementById('auth-title');
+        const authSubmitBtn = document.getElementById('auth-submit-btn');
+        const authSwitchText = document.getElementById('auth-switch-text');
+        const authSwitchBtn = document.getElementById('auth-switch-btn');
+        const authError = document.getElementById('auth-error');
+
+        if(auth) {
+            onAuthStateChanged(auth, (user) => {
+                currentUser = user;
+                if (user) {
+                    document.getElementById('user-display').textContent = user.email;
+                    document.getElementById('user-display').classList.remove('hidden');
+                    document.getElementById('user-avatar').textContent = user.email.charAt(0).toUpperCase();
+                    closeAuthModal();
+                } else {
+                    document.getElementById('user-display').classList.add('hidden');
+                    if (!document.getElementById('app-interface').classList.contains('hidden-section')) {
+                       closeApp();
+                    }
+                }
+            });
+        }
+
+        window.closeAuthModal = function() {
+            authModal.classList.add('hidden');
+            authError.classList.add('hidden');
+        }
+
+        window.checkAuthAndStart = function() {
+            if (currentUser) {
+                // Instead of toggling app directly, SHOW NOTICE
+                showNotice();
+            } else {
+                authModal.classList.remove('hidden');
+            }
+        }
+
+        window.handleLogout = function() {
+            if(auth) signOut(auth).then(() => {
+                alert('Logged out successfully');
+                closeApp();
+            });
+        }
+
+        authSwitchBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            isLoginMode = !isLoginMode;
+            if(isLoginMode) {
+                authTitle.textContent = "Welcome Back";
+                authSubmitBtn.textContent = "Log In";
+                authSwitchText.textContent = "Don't have an account?";
+                authSwitchBtn.textContent = "Sign Up";
+            } else {
+                authTitle.textContent = "Create Account";
+                authSubmitBtn.textContent = "Sign Up";
+                authSwitchText.textContent = "Already have an account?";
+                authSwitchBtn.textContent = "Log In";
+            }
+            authError.classList.add('hidden');
+        });
+
+        document.getElementById('auth-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('auth-email').value;
+            const password = document.getElementById('auth-password').value;
+            
+            if(!auth) return alert("Please configure Firebase keys first.");
+
+            try {
+                if(isLoginMode) {
+                    await signInWithEmailAndPassword(auth, email, password);
+                } else {
+                    await createUserWithEmailAndPassword(auth, email, password);
+                }
+            } catch (error) {
+                authError.textContent = error.message;
+                authError.classList.remove('hidden');
+            }
+        });
+    </script>
+
+    <script>
+        // State
+        let currentWidth = 1024;
+        let currentHeight = 1024;
+        let isGenerating = false;
+        const API_KEY = "sk_hwhze8KNBym9ip2lhMGBL7SYFC3cqXzI"; 
+
+        // Elements
+        const landingPage = document.getElementById('landing-page');
+        const appInterface = document.getElementById('app-interface');
+        const noticeModal = document.getElementById('notice-modal');
+        const promptInput = document.getElementById('promptInput');
+        const resultImage = document.getElementById('resultImage');
+        const placeholder = document.getElementById('placeholder');
+        const loader = document.getElementById('loader');
+        const imageActions = document.getElementById('imageActions');
+        const generateBtn = document.getElementById('generateBtn');
+        const historyGrid = document.getElementById('historyGrid');
+        const seedInput = document.getElementById('seedInput');
+        const modelSelect = document.getElementById('modelSelect');
+        const styleSelect = document.getElementById('styleSelect');
+        const sidebar = document.getElementById('app-sidebar');
+
+        // NOTICE SYSTEM
+        function showNotice() {
+            noticeModal.classList.remove('hidden');
+        }
+
+        function closeNoticeAndStart() {
+            noticeModal.classList.add('hidden');
+            toggleApp();
+        }
+
+        function toggleApp() {
+            landingPage.classList.replace('visible-section', 'hidden-section');
+            appInterface.classList.replace('hidden-section', 'visible-section');
+            loadHistory();
+        }
+
+        function closeApp() {
+            appInterface.classList.replace('visible-section', 'hidden-section');
+            landingPage.classList.replace('hidden-section', 'visible-section');
+        }
+
+        // Mobile Sidebar Toggle
+        function toggleSidebar() {
+            if(sidebar.classList.contains('sidebar-closed')) {
+                sidebar.classList.remove('sidebar-closed');
+                sidebar.classList.add('sidebar-open');
+            } else {
+                sidebar.classList.remove('sidebar-open');
+                sidebar.classList.add('sidebar-closed');
+            }
+        }
+
+        function setRatio(w, h, btn) {
+            currentWidth = w;
+            currentHeight = h;
+            document.querySelectorAll('.ratio-btn').forEach(b => {
+                b.classList.remove('bg-indigo-600', 'text-white', 'active');
+                b.classList.add('bg-slate-800');
+            });
+            btn.classList.remove('bg-slate-800');
+            btn.classList.add('bg-indigo-600', 'text-white', 'active');
+            
+            // Auto close sidebar on mobile after selection
+            if(window.innerWidth < 768) toggleSidebar();
+        }
+
+        function magicEnhance() {
+            const modifiers = [
+                "highly detailed", "8k resolution", "cinematic lighting", 
+                "masterpiece", "unreal engine 5 render", "sharp focus", 
+                "vibrant colors", "intricate details"
+            ];
+            let current = promptInput.value.trim();
+            if(current) {
+                promptInput.value = current + ", " + modifiers.join(", ");
+                promptInput.parentElement.classList.add('ring-2', 'ring-fuchsia-500');
+                setTimeout(() => promptInput.parentElement.classList.remove('ring-2', 'ring-fuchsia-500'), 500);
+            }
+        }
+
+        // GENERATE LOGIC
+        async function generateImage() {
+            let prompt = promptInput.value.trim();
+            const style = styleSelect.value;
+            
+            if (!prompt) return alert("Please enter a prompt!");
+            if (isGenerating) return;
+
+            if (style) {
+                prompt += `, ${style} style`;
+            }
+
+            // UI Loading State
+            isGenerating = true;
+            generateBtn.disabled = true;
+            generateBtn.innerHTML = '<i class="ph ph-spinner animate-spin"></i>';
+            placeholder.style.display = 'none';
+            resultImage.style.display = 'none';
+            imageActions.style.display = 'none';
+            loader.style.display = 'flex';
+
+            const seed = seedInput.value || Math.floor(Math.random() * 1000000);
+            const model = modelSelect.value;
+            const encodedPrompt = encodeURIComponent(prompt);
+            
+            const url = `https://gen.pollinations.ai/image/${encodedPrompt}?model=${model}&width=${currentWidth}&height=${currentHeight}&seed=${seed}&nologo=true`;
+
+            try {
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${API_KEY}`
+                    }
+                });
+
+                if (!response.ok) throw new Error('Generation Failed');
+
+                const blob = await response.blob();
+                // Convert to Base64 for better persistence across reloads
+                const reader = new FileReader();
+                reader.readAsDataURL(blob);
+                reader.onloadend = function() {
+                    const base64data = reader.result;
+                    
+                    resultImage.src = base64data;
+                    resultImage.style.display = 'block';
+                    imageActions.style.display = 'flex';
+                    loader.style.display = 'none';
+                    saveToHistory(base64data, prompt);
+                    
+                    isGenerating = false;
+                    generateBtn.disabled = false;
+                    generateBtn.innerHTML = '<span class="hidden md:inline">Generate</span><i class="ph-bold ph-paper-plane-right text-lg"></i>';
+                }
+
+            } catch (error) {
+                console.error(error);
+                alert("Failed to generate. Please check key/connection.");
+                isGenerating = false;
+                generateBtn.disabled = false;
+                generateBtn.innerHTML = '<span class="hidden md:inline">Generate</span><i class="ph-bold ph-paper-plane-right text-lg"></i>';
+                loader.style.display = 'none';
+                placeholder.style.display = 'block';
+            }
+        }
+
+        function saveToHistory(url, prompt) {
+            let history = JSON.parse(localStorage.getItem('sh_history') || '[]');
+            history.unshift({ url, prompt, date: new Date().toISOString() });
+            if (history.length > 20) history.pop();
+            try {
+                localStorage.setItem('sh_history', JSON.stringify(history));
+                renderHistory();
+            } catch (e) {
+                console.log("Storage full");
+            }
+        }
+
+        function loadHistory() {
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const history = JSON.parse(localStorage.getItem('sh_history') || '[]');
+            historyGrid.innerHTML = '';
+            
+            history.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'aspect-square rounded-lg overflow-hidden cursor-pointer border border-white/10 hover:border-indigo-500 transition relative group';
+                div.innerHTML = `
+                    <img src="${item.url}" class="w-full h-full object-cover">
+                    <div class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
+                        <i class="ph-bold ph-arrow-counter-clockwise text-white text-xl"></i>
+                    </div>
+                `;
+                div.onclick = () => {
+                    restoreImage(item.url, item.prompt);
+                    if(window.innerWidth < 768) toggleSidebar(); // Close sidebar on mobile
+                };
+                historyGrid.appendChild(div);
+            });
+        }
+
+        function restoreImage(url, prompt) {
+            resultImage.src = url;
+            promptInput.value = prompt;
+            resultImage.style.display = 'block';
+            placeholder.style.display = 'none';
+            imageActions.style.display = 'flex';
+        }
+
+        function clearHistory() {
+            if(confirm('Delete all history?')) {
+                localStorage.removeItem('sh_history');
+                renderHistory();
+            }
+        }
+
+        async function downloadImage() {
+            const imgUrl = resultImage.src;
+            if(!imgUrl) return;
+            const link = document.createElement('a');
+            link.href = imgUrl;
+            link.download = `sh-generated-${Date.now()}.jpg`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+</body>
+</html>
